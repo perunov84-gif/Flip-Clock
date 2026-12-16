@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>FlipClock - Portrait</title>
+    <style>
+        :root {
+            --bg:           #0a0a0a;
+            --group-bg:     #1c1c1c;
+            --card-bg:      #252525;
+            --card-bg-top:  #2c2c2c;
+            --flip-line:    rgba(0, 0, 0, 0.85);
+            --digit-color:  #ffffff;
+            --label-color:  #777;
+            --label-size:   1.8vh;
+            --sec-size:     2.2vh;
+            --radius:       1.8vw;
+            --card-w:       43vw;
+            --card-h:       38vh;
+            --font-size:    36vh;
+            --flip-dur:     0.6s;
+            --glow:         0 0 12px rgba(255, 90, 0, 0.95),
+                            0 0 35px rgba(255, 60, 0, 0.65),
+                            0 0 70px rgba(255, 40, 0, 0.35),
+                            0 0 120px rgba(255, 20, 0, 0.15);
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html {
+            height: 100%;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 3vh;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        /* ── Серый прямоугольник (группа) ── */
+        .time-group {
+            position: relative;
+            display: flex;
+            flex-direction: row;
+            gap: 2vw;
+            background: var(--group-bg);
+            padding: 4.5vh 3vw 3vh;
+            border-radius: calc(var(--radius) * 2);
+            box-shadow:
+                0 8px 32px rgba(0, 0, 0, 0.7),
+                inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        /* Дата над часами */
+        .time-group.hours-group::before {
+            content: attr(data-date);
+            position: absolute;
+            top: 1.2vh;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: var(--label-size);
+            color: var(--label-color);
+            letter-spacing: 0.08em;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        /* День недели над минутами */
+        .time-group.minutes-group::before {
+            content: attr(data-weekday);
+            position: absolute;
+            top: 1.2vh;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: var(--label-size);
+            color: var(--label-color);
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            z-index: 10;
+        }
+
+        /* Секунды — правый нижний угол */
+        .time-group.minutes-group::after {
+            content: attr(data-seconds);
+            position: absolute;
+            bottom: 1vh;
+            right: 2vw;
+            font-size: var(--sec-size);
+            color: var(--label-color);
+            z-index: 10;
+        }
+
+        /* ── Карточка одной цифры ── */
+        .flip-segment {
+            position: relative;
+            width: var(--card-w);
+            height: var(--card-h);
+            perspective: 800px;
+        }
+
+        .flip-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Верхняя и нижняя половины */
+        .flip-card-half {
+            position: absolute;
+            width: 100%;
+            height: 50%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backface-visibility: hidden;
+        }
+
+        .flip-card-top,
+        .flip-card-top-flip {
+            top: 0;
+            background: linear-gradient(180deg, var(--card-bg-top) 0%, var(--card-bg) 100%);
+            border-radius: var(--radius) var(--radius) 0 0;
+            border-bottom: 2px solid var(--flip-line);
+            transform-origin: bottom center;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        .flip-card-bottom,
+        .flip-card-bottom-flip {
+            bottom: 0;
+            background: linear-gradient(180deg, var(--card-bg) 0%, #1e1e1e 100%);
+            border-radius: 0 0 var(--radius) var(--radius);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            transform-origin: top center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+        }
+
+        .flip-card-top-flip {
+            animation: flipTop var(--flip-dur) ease-in-out;
+            z-index: 2;
+        }
+
+        .flip-card-bottom-flip {
+            animation: flipBottom var(--flip-dur) ease-in-out;
+            z-index: 1;
+        }
+
+        /* Цифра */
+        .flip-card-half span {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 36vh;
+            line-height: 38vh;
+            font-weight: 700;
+            color: var(--digit-color);
+            text-shadow: var(--glow);
+            user-select: none;
+        }
+
+        /* Кнопка смены цвета */
+        .btn-color {
+            position: fixed;
+            bottom: 3vh;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            color: #666;
+            font-size: 11px;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            letter-spacing: 0.07em;
+            padding: 6px 18px;
+            border-radius: 100px;
+            cursor: pointer;
+            white-space: nowrap;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: background 0.15s, color 0.15s;
+        }
+        .btn-color:active {
+            background: rgba(255, 255, 255, 0.15);
+            color: #aaa;
+        }
+
+        .flip-card-top span,
+        .flip-card-top-flip span { top: 0; }
+
+        .flip-card-bottom span,
+        .flip-card-bottom-flip span { bottom: 0; }
+
+        @keyframes flipTop {
+            0%   { transform: rotateX(0deg); }
+            100% { transform: rotateX(-180deg); }
+        }
+        @keyframes flipBottom {
+            0%   { transform: rotateX(180deg); }
+            100% { transform: rotateX(0deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="time-group hours-group" id="hours-group" data-date="">
+        <div class="flip-segment" id="hours-tens"></div>
+        <div class="flip-segment" id="hours-ones"></div>
+    </div>
+
+    <div class="time-group minutes-group" id="minutes-group" data-weekday="" data-seconds="">
+        <div class="flip-segment" id="minutes-tens"></div>
+        <div class="flip-segment" id="minutes-ones"></div>
+    </div>
+
+    <button class="btn-color" id="btnColor">Switch color</button>
+
+    <script>
+        class FlipClock {
+            constructor() {
+                this.segments = {
+                    hoursTens:   document.getElementById('hours-tens'),
+                    hoursOnes:   document.getElementById('hours-ones'),
+                    minutesTens: document.getElementById('minutes-tens'),
+                    minutesOnes: document.getElementById('minutes-ones')
+                };
+                this.currentValues = {
+                    hoursTens: null, hoursOnes: null,
+                    minutesTens: null, minutesOnes: null
+                };
+                this.hoursGroup   = document.getElementById('hours-group');
+                this.minutesGroup = document.getElementById('minutes-group');
+                this.weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+                this.init();
+            }
+
+            init() {
+                Object.keys(this.segments).forEach(k => this.createSegment(this.segments[k], 0));
+                this.updateTime();
+                setInterval(() => this.updateTime(), 1000);
+            }
+
+            createSegment(el, val) {
+                el.innerHTML = `
+                    <div class="flip-card">
+                        <div class="flip-card-half flip-card-top"><span>${val}</span></div>
+                        <div class="flip-card-half flip-card-bottom"><span>${val}</span></div>
+                    </div>`;
+            }
+
+            updateTime() {
+                const now     = new Date();
+                const hours   = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const day     = String(now.getDate()).padStart(2, '0');
+                const month   = String(now.getMonth() + 1).padStart(2, '0');
+                const year    = String(now.getFullYear()).slice(-2);
+
+                this.hoursGroup.setAttribute('data-date', `${day}.${month}.${year}`);
+                this.minutesGroup.setAttribute('data-weekday', this.weekdays[now.getDay()]);
+                this.minutesGroup.setAttribute('data-seconds', seconds);
+
+                this.updateDigit('hoursTens',   parseInt(hours[0]));
+                this.updateDigit('hoursOnes',   parseInt(hours[1]));
+                this.updateDigit('minutesTens', parseInt(minutes[0]));
+                this.updateDigit('minutesOnes', parseInt(minutes[1]));
+            }
+
+            updateDigit(key, newVal) {
+                const cur = this.currentValues[key];
+                if (cur === newVal) return;
+                this.currentValues[key] = newVal;
+                this.animateFlip(this.segments[key], cur, newVal);
+            }
+
+            animateFlip(seg, oldVal, newVal) {
+                const card = seg.querySelector('.flip-card');
+
+                const topFlip = document.createElement('div');
+                topFlip.className = 'flip-card-half flip-card-top-flip';
+                topFlip.innerHTML = `<span>${oldVal !== null ? oldVal : 0}</span>`;
+
+                const botFlip = document.createElement('div');
+                botFlip.className = 'flip-card-half flip-card-bottom-flip';
+                botFlip.innerHTML = `<span>${newVal}</span>`;
+
+                card.appendChild(topFlip);
+                card.appendChild(botFlip);
+
+                setTimeout(() => {
+                    const st = seg.querySelector('.flip-card-top span');
+                    const sb = seg.querySelector('.flip-card-bottom span');
+                    if (st) st.textContent = newVal;
+                    if (sb) sb.textContent = newVal;
+                }, 300);
+
+                setTimeout(() => {
+                    if (topFlip.parentNode) topFlip.remove();
+                    if (botFlip.parentNode) botFlip.remove();
+                }, 650);
+            }
+        }
+
+        // ── Переключатель цвета свечения ──
+        const COLORS = [
+            { label: 'orange', glow: '0 0 12px rgba(255,90,0,0.95), 0 0 35px rgba(255,60,0,0.65), 0 0 70px rgba(255,40,0,0.35), 0 0 120px rgba(255,20,0,0.15)' },
+            { label: 'blue',   glow: '0 0 12px rgba(40,130,255,0.95), 0 0 35px rgba(20,100,255,0.65), 0 0 70px rgba(10,70,255,0.35), 0 0 120px rgba(0,50,255,0.15)' },
+            { label: 'yellow', glow: '0 0 12px rgba(255,220,0,0.95), 0 0 35px rgba(255,195,0,0.65), 0 0 70px rgba(255,170,0,0.35), 0 0 120px rgba(255,150,0,0.15)' },
+            { label: 'green',  glow: '0 0 12px rgba(0,225,90,0.95), 0 0 35px rgba(0,200,70,0.65), 0 0 70px rgba(0,175,50,0.35), 0 0 120px rgba(0,150,30,0.15)' },
+            { label: 'none',   glow: 'none' }
+        ];
+        let colorIdx = 0;
+
+        document.getElementById('btnColor').addEventListener('click', () => {
+            colorIdx = (colorIdx + 1) % COLORS.length;
+            document.documentElement.style.setProperty('--glow', COLORS[colorIdx].glow);
+        });
+
+        document.addEventListener('DOMContentLoaded', () => new FlipClock());
+    </script>
+</body>
+</html>
